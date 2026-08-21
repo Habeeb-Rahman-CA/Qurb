@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Prayer {
+  FAJR
+  DHUHR
+  ASR
+  MAGHRIB
+  ISHA
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEAR_OS
+  WATCH_OS
+}
+
+enum CalculationMethod {
+  MWL
+  ISNA
+  EGYPT
+  MAKKAH
+  KARACHI
+  TEHRAN
+  JAFARI
+}
+
+model User {
+  id             String     @id @default(cuid())
+  firebaseUid    String     @unique
+  email          String?    @unique
+  displayName    String?
+  timezone       String     @default("UTC")
+  latitude       Float?
+  longitude      Float?
+  city           String?
+  country        String?
+  calcMethod     CalculationMethod @default(MWL)
+  silentModeEnabled     Boolean @default(false)
+  silentModeStartOffset Int     @default(0)
+  silentModeEndOffset   Int     @default(15)
+  prayerPrefs           Json    @default("{}")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  devices          Device[]
+  prayerLogs       PrayerLog[]
+  tasbeehSessions  TasbeehSession[]
+  azkarProgress    AzkarProgress[]
+  remindersSent    ReminderSent[]
+}
+
+model Device {
+  id             String         @id @default(cuid())
+  userId         String
+  fcmToken       String         @unique
+  platform       DevicePlatform
+  model          String?
+  lastSeenAt     DateTime       @default(now())
+  createdAt      DateTime       @default(now())
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PrayerLog {
+  id             String   @id @default(cuid())
+  userId         String
+  prayer         Prayer
+  prayedAt       DateTime
+  onTime         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, prayer, prayedAt])
+  @@index([userId, prayedAt])
+}
+
+enum AzkarPeriod {
+  MORNING
+  EVENING
+}
+
+model TasbeehSession {
+  id           String   @id @default(cuid())
+  userId       String
+  dhikr        String
+  count        Int      @default(0)
+  target       Int      @default(33)
+  completedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model AzkarProgress {
+  id          String      @id @default(cuid())
+  userId      String
+  period      AzkarPeriod
+  date        DateTime    @db.Date
+  completed   Boolean     @default(false)
+  updatedAt   DateTime    @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, period, date])
+  @@index([userId, date])
+}
+
+enum ReminderKind {
+  PRAYER
+  JUMMAH
+  AL_KAHF
+}
+
+model ReminderSent {
+  id      String       @id @default(cuid())
+  userId  String
+  kind    ReminderKind
+  key     String
+  sentAt  DateTime     @default(now())
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, key])
+  @@index([userId, sentAt])
+}
